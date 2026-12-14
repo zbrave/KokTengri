@@ -32,6 +32,7 @@ namespace KokTengri.Gameplay
         };
 
         private Vector2 _lastKnownPlayerPosition;
+        private bool _isRunPaused;
 
         /// <summary>
         /// Gets the authored knockback resistance for the active enemy type.
@@ -64,12 +65,15 @@ namespace KokTengri.Gameplay
         private void OnEnable()
         {
             ResetPlayerTracking();
+            _isRunPaused = false;
             EventBus.Subscribe<PlayerPositionEvent>(HandlePlayerPositionEvent);
+            EventBus.Subscribe<RunPauseEvent>(HandleRunPause);
         }
 
         private void OnDisable()
         {
             EventBus.Unsubscribe<PlayerPositionEvent>(HandlePlayerPositionEvent);
+            EventBus.Unsubscribe<RunPauseEvent>(HandleRunPause);
             ResetPlayerTracking();
 
             if (_rigidbody != null)
@@ -95,7 +99,7 @@ namespace KokTengri.Gameplay
 
         private void FixedUpdate()
         {
-            if (_rigidbody == null || _enemyHealth == null || !_enemyHealth.IsAlive)
+            if (_isRunPaused || _rigidbody == null || _enemyHealth == null || !_enemyHealth.IsAlive)
             {
                 return;
             }
@@ -113,6 +117,16 @@ namespace KokTengri.Gameplay
         private void HandlePlayerPositionEvent(PlayerPositionEvent eventData)
         {
             _lastKnownPlayerPosition = eventData.Position;
+        }
+
+        private void HandleRunPause(RunPauseEvent eventData)
+        {
+            _isRunPaused = eventData.IsPaused;
+
+            if (_isRunPaused && _rigidbody != null)
+            {
+                _rigidbody.velocity = Vector2.zero;
+            }
         }
 
         private Vector2 ResolveMovementDirection(EnemyType enemyType, Vector2 currentPosition, Vector2 targetPosition, EnemyBehaviorTuning behaviorTuning)

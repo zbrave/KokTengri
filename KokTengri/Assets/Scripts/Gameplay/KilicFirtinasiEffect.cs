@@ -119,7 +119,7 @@ namespace KokTengri.Gameplay
 
         private void Update()
         {
-            if (_spellDef == null || _activeProjectiles.Count == 0)
+            if (IsRunPaused || _spellDef == null || _activeProjectiles.Count == 0)
             {
                 return;
             }
