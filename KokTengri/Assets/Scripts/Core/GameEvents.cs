@@ -163,13 +163,14 @@ namespace KokTengri.Core
     [Serializable]
     public struct EnemyDeathEvent
     {
-        public EnemyDeathEvent(int enemyId, EnemyType enemyType, Vector3 position, bool isElite, float runTime)
+        public EnemyDeathEvent(int enemyId, EnemyType enemyType, Vector3 position, bool isElite, float runTime, bool isSplitHalf = false)
         {
             EnemyId = enemyId;
             EnemyType = enemyType;
             Position = position;
             IsElite = isElite;
             RunTime = runTime;
+            IsSplitHalf = isSplitHalf;
         }
 
         public int EnemyId;
@@ -177,6 +178,7 @@ namespace KokTengri.Core
         public Vector3 Position;
         public bool IsElite;
         public float RunTime;
+        public bool IsSplitHalf;
     }
 
     [Serializable]
