@@ -28,7 +28,7 @@ namespace KokTengri.Gameplay
 
         private readonly struct SpawnTicket
         {
-            public SpawnTicket(EnemyDefinitionSO definition, float hpMultiplier, float damageMultiplier, bool isElite, float runTime, bool isBoss)
+            public SpawnTicket(EnemyDefinitionSO definition, float hpMultiplier, float damageMultiplier, bool isElite, float runTime, bool isBoss, bool isSplitHalf = false)
             {
                 Definition = definition;
                 HpMultiplier = hpMultiplier;
@@ -36,6 +36,7 @@ namespace KokTengri.Gameplay
                 IsElite = isElite;
                 RunTime = runTime;
                 IsBoss = isBoss;
+                IsSplitHalf = isSplitHalf;
             }
 
             public EnemyDefinitionSO Definition { get; }
@@ -44,6 +45,7 @@ namespace KokTengri.Gameplay
             public bool IsElite { get; }
             public float RunTime { get; }
             public bool IsBoss { get; }
+            public bool IsSplitHalf { get; }
         }
 
         private readonly struct ActiveEnemyRecord
@@ -213,12 +215,9 @@ namespace KokTengri.Gameplay
             }
 
             float elapsedMinutes = eventData.RunTime / 60f;
-            float baseHpMultiplier = DifficultyScaling.GetFinalHpMultiplier(
-                elapsedMinutes,
-                _runManager != null && _runManager.IsHeroModeActive,
-                false,
-                _difficultyConfig);
-            float splitHpMultiplier = baseHpMultiplier * Mathf.Max(0.01f, eventData.SplitHpRatio);
+
+            // Halves start at SplitHpRatio of the parent's max HP, so reuse the parent's difficulty multiplier.
+            float splitHpMultiplier = Mathf.Max(0.01f, eventData.ParentHpMultiplier) * Mathf.Max(0.01f, eventData.SplitHpRatio);
             float damageMultiplier = DifficultyScaling.GetDamageMultiplier(elapsedMinutes, _difficultyConfig);
 
             Vector2 splitDirection = GetRandomDirection();
@@ -226,8 +225,8 @@ namespace KokTengri.Gameplay
             Vector3 leftPosition = ClampToArena(eventData.Position + (Vector3)(splitDirection * offsetDistance));
             Vector3 rightPosition = ClampToArena(eventData.Position - (Vector3)(splitDirection * offsetDistance));
 
-            TrySpawnTicket(new SpawnTicket(splitDefinition, splitHpMultiplier, damageMultiplier, eventData.IsElite, eventData.RunTime, false), leftPosition, true);
-            TrySpawnTicket(new SpawnTicket(splitDefinition, splitHpMultiplier, damageMultiplier, eventData.IsElite, eventData.RunTime, false), rightPosition, true);
+            TrySpawnTicket(new SpawnTicket(splitDefinition, splitHpMultiplier, damageMultiplier, eventData.IsElite, eventData.RunTime, false, true), leftPosition, true);
+            TrySpawnTicket(new SpawnTicket(splitDefinition, splitHpMultiplier, damageMultiplier, eventData.IsElite, eventData.RunTime, false, true), rightPosition, true);
             SyncWaveManagerActiveCount();
         }
 
@@ -472,7 +471,7 @@ namespace KokTengri.Gameplay
             enemyTransform.SetParent(_poolRoot, true);
             enemyTransform.position = ClampToArena(spawnPosition);
 
-            enemy.Initialize(ticket.Definition, ticket.HpMultiplier, ticket.DamageMultiplier, ticket.IsElite, ticket.RunTime);
+            enemy.Initialize(ticket.Definition, ticket.HpMultiplier, ticket.DamageMultiplier, ticket.IsElite, ticket.RunTime, ticket.IsSplitHalf);
             _activeEnemiesById[enemyId] = new ActiveEnemyRecord(enemy, ticket.Definition, pool, ticket.IsBoss);
             _waveManager.RegisterSpawnedEnemy(enemyId);
             SyncWaveManagerActiveCount();

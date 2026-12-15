@@ -6,6 +6,8 @@ namespace KokTengri.Gameplay
     [DisallowMultipleComponent]
     public sealed class XPLeveling : MonoBehaviour
     {
+        private const float SplitHalfXpRatio = 0.5f;
+
         [SerializeField] private XPConfigSO _xpConfig;
         [SerializeField] private EnemyDefinitionSO[] _enemyDefinitions;
         [SerializeField] private DifficultyConfigSO _difficultyConfig;
@@ -77,6 +79,11 @@ namespace KokTengri.Gameplay
 
             float xpMultiplier = ResolveXpMultiplier(enemyDeathEvent.IsElite);
             float xpReward = baseXpReward * xpMultiplier;
+            if (enemyDeathEvent.IsSplitHalf)
+            {
+                xpReward *= SplitHalfXpRatio;
+            }
+
             if (xpReward <= 0f)
             {
                 return;

@@ -19,12 +19,13 @@ namespace KokTengri.Gameplay
     [Serializable]
     public struct CorSplitRequestedEvent
     {
-        public CorSplitRequestedEvent(int enemyId, Vector3 position, float splitOffsetDistance, float splitHpRatio, bool isElite, float runTime)
+        public CorSplitRequestedEvent(int enemyId, Vector3 position, float splitOffsetDistance, float splitHpRatio, float parentHpMultiplier, bool isElite, float runTime)
         {
             EnemyId = enemyId;
             Position = position;
             SplitOffsetDistance = splitOffsetDistance;
             SplitHpRatio = splitHpRatio;
+            ParentHpMultiplier = parentHpMultiplier;
             IsElite = isElite;
             RunTime = runTime;
         }
@@ -33,6 +34,11 @@ namespace KokTengri.Gameplay
         public Vector3 Position;
         public float SplitOffsetDistance;
         public float SplitHpRatio;
+
+        /// <summary>
+        /// Difficulty HP multiplier the dying Çor was initialized with, so halves derive their HP from the parent's max HP.
+        /// </summary>
+        public float ParentHpMultiplier;
         public bool IsElite;
         public float RunTime;
     }
@@ -77,6 +83,7 @@ namespace KokTengri.Gameplay
         private float _lastAcceptedHitTime = float.NegativeInfinity;
         private float _takingDamageStateUntilTime = float.NegativeInfinity;
         private bool _isElite;
+        private bool _isSplitHalf;
         private bool _hasProcessedDeath;
 
         public float CurrentHp => _currentHp;
@@ -86,6 +93,11 @@ namespace KokTengri.Gameplay
         public EnemyHealthState State => _state;
 
         public bool IsElite => _isElite;
+
+        /// <summary>
+        /// Gets whether this enemy was spawned as one half of a Çor split. Halves never split again.
+        /// </summary>
+        public bool IsSplitHalf => _isSplitHalf;
 
         public EnemyType EnemyType => ActiveDefinition != null ? ActiveDefinition.Type : EnemyType.KaraKurt;
 
@@ -105,12 +117,13 @@ namespace KokTengri.Gameplay
             }
         }
 
-        public void Initialize(EnemyDefinitionSO definition, float difficultyHpMultiplier, float difficultyDamageMultiplier, bool isElite, float runTime)
+        public void Initialize(EnemyDefinitionSO definition, float difficultyHpMultiplier, float difficultyDamageMultiplier, bool isElite, float runTime, bool isSplitHalf = false)
         {
             _runtimeDefinition = definition != null ? definition : _definition;
             _difficultyHpMultiplier = difficultyHpMultiplier;
             _difficultyDamageMultiplier = difficultyDamageMultiplier;
             _isElite = isElite;
+            _isSplitHalf = isSplitHalf;
             _runTime = runTime;
 
             if (ActiveDefinition == null)
@@ -230,15 +243,16 @@ namespace KokTengri.Gameplay
             _currentHp = 0f;
             _state = EnemyHealthState.Dying;
 
-            EventBus.Publish(new EnemyDeathEvent(GetInstanceID(), EnemyType, transform.position, _isElite, _runTime));
+            EventBus.Publish(new EnemyDeathEvent(GetInstanceID(), EnemyType, transform.position, _isElite, _runTime, _isSplitHalf));
 
-            if (EnemyType == EnemyType.Cor)
+            if (EnemyType == EnemyType.Cor && !_isSplitHalf)
             {
                 EventBus.Publish(new CorSplitRequestedEvent(
                     GetInstanceID(),
                     transform.position,
                     ActiveDefinition.CorSplitOffsetDistance,
                     ActiveDefinition.CorSplitHpRatio,
+                    _difficultyHpMultiplier,
                     _isElite,
                     _runTime));
             }
@@ -265,6 +279,7 @@ namespace KokTengri.Gameplay
             _lastAcceptedHitTime = float.NegativeInfinity;
             _takingDamageStateUntilTime = float.NegativeInfinity;
             _isElite = false;
+            _isSplitHalf = false;
             _hasProcessedDeath = false;
             _lastContactDamageTimeByTargetId.Clear();
         }
