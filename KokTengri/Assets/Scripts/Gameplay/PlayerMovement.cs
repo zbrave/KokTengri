@@ -261,7 +261,7 @@ namespace KokTengri.Gameplay
 
         private void HandlePlayerDamaged(PlayerDamagedEvent eventData)
         {
-            if (_isPaused || _isFrozen || _combatConfig == null || _invincibleTimeRemaining > 0f)
+            if (_isPaused || _isFrozen || _combatConfig == null || _knockbackTimeRemaining > 0f || _invincibleTimeRemaining > 0f)
             {
                 return;
             }
