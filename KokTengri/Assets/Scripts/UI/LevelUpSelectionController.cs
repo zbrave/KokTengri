@@ -56,6 +56,7 @@ namespace KokTengri.UI
         [SerializeField] private ElementInventoryWidget _inventoryDisplay;
         [SerializeField] private SpellSlotsWidget _spellSlotDisplay;
         [SerializeField] private LevelUpSelectionConfigSO _config;
+        [SerializeField] private RunManager _runManager;
 
         private SelectionState _state = SelectionState.Hidden;
         private ElementInventory _inventory;
@@ -76,6 +77,11 @@ namespace KokTengri.UI
 
         private void Awake()
         {
+            if (_runManager == null)
+            {
+                _runManager = FindAnyObjectByType<RunManager>();
+            }
+
             _inventory = _defaultInventory;
             _spellSlots = _defaultSpellSlots;
             _spellCrafting = new SpellCrafting(_inventory);
@@ -460,6 +466,19 @@ namespace KokTengri.UI
                     return;
                 }
 
+                if (_runManager != null)
+                {
+                    // Run Manager is the single pause authority; it publishes RunPauseEvent itself.
+                    if (_runManager.State != RunLifecycleState.Active)
+                    {
+                        return;
+                    }
+
+                    _runManager.PauseRun(true);
+                    _isRunPausedByOverlay = _runManager.State == RunLifecycleState.Paused;
+                    return;
+                }
+
                 EventBus.Publish(new RunPauseEvent(true, _activeLevelUp.RunTime));
                 _isRunPausedByOverlay = true;
                 return;
@@ -470,8 +489,19 @@ namespace KokTengri.UI
                 return;
             }
 
-            EventBus.Publish(new RunPauseEvent(false, _activeLevelUp.RunTime));
             _isRunPausedByOverlay = false;
+
+            if (_runManager != null)
+            {
+                if (_runManager.State == RunLifecycleState.Paused)
+                {
+                    _runManager.ResumeRun(true);
+                }
+
+                return;
+            }
+
+            EventBus.Publish(new RunPauseEvent(false, _activeLevelUp.RunTime));
         }
 
         private void ApplyOverlayVisibility(bool isVisible)

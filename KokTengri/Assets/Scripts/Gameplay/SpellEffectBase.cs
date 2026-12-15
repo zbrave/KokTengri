@@ -44,13 +44,21 @@ namespace KokTengri.Gameplay
     public abstract class SpellEffectBase : MonoBehaviour
     {
         private HeroClass _currentHeroClass = HeroClass.None;
+        private bool _isRunPaused;
 
         protected HeroClass CurrentHeroClass => _currentHeroClass;
 
+        /// <summary>
+        /// Gets whether the run is paused; effects must not move or deal damage while it is.
+        /// </summary>
+        protected bool IsRunPaused => _isRunPaused;
+
         private void OnEnable()
         {
+            _isRunPaused = false;
             EventBus.Subscribe<RunStartEvent>(HandleRunStart);
             EventBus.Subscribe<RunEndEvent>(HandleRunEndEvent);
+            EventBus.Subscribe<RunPauseEvent>(HandleRunPause);
             OnEffectEnabled();
         }
 
@@ -59,6 +67,7 @@ namespace KokTengri.Gameplay
             OnEffectDisabled();
             EventBus.Unsubscribe<RunStartEvent>(HandleRunStart);
             EventBus.Unsubscribe<RunEndEvent>(HandleRunEndEvent);
+            EventBus.Unsubscribe<RunPauseEvent>(HandleRunPause);
         }
 
         /// <summary>
@@ -101,11 +110,18 @@ namespace KokTengri.Gameplay
         private void HandleRunStart(RunStartEvent eventData)
         {
             _currentHeroClass = ResolveHeroClass(eventData.ClassId);
+            _isRunPaused = false;
         }
 
         private void HandleRunEndEvent(RunEndEvent eventData)
         {
+            _isRunPaused = false;
             OnRunEnd();
+        }
+
+        private void HandleRunPause(RunPauseEvent eventData)
+        {
+            _isRunPaused = eventData.IsPaused;
         }
 
         private static HeroClass ResolveHeroClass(string classId)

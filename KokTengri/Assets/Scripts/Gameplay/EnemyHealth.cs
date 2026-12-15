@@ -78,6 +78,7 @@ namespace KokTengri.Gameplay
         private float _takingDamageStateUntilTime = float.NegativeInfinity;
         private bool _isElite;
         private bool _hasProcessedDeath;
+        private bool _isRunPaused;
 
         public float CurrentHp => _currentHp;
 
@@ -96,6 +97,17 @@ namespace KokTengri.Gameplay
         public bool IsActive => gameObject.activeSelf;
 
         private EnemyDefinitionSO ActiveDefinition => _runtimeDefinition != null ? _runtimeDefinition : _definition;
+
+        private void OnEnable()
+        {
+            _isRunPaused = false;
+            EventBus.Subscribe<RunPauseEvent>(HandleRunPause);
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<RunPauseEvent>(HandleRunPause);
+        }
 
         private void Update()
         {
@@ -191,7 +203,7 @@ namespace KokTengri.Gameplay
 
         private void OnTriggerStay2D(Collider2D other)
         {
-            if (!IsAlive || ActiveDefinition == null)
+            if (_isRunPaused || !IsAlive || ActiveDefinition == null)
             {
                 return;
             }
@@ -212,6 +224,11 @@ namespace KokTengri.Gameplay
 
             int contactDamage = Mathf.Max(MinimumContactDamage, Mathf.FloorToInt(ActiveDefinition.BaseContactDamage * _difficultyDamageMultiplier));
             EventBus.Publish(new PlayerDamagedEvent(contactDamage, 0, 0, GetInstanceID(), _runTime));
+        }
+
+        private void HandleRunPause(RunPauseEvent eventData)
+        {
+            _isRunPaused = eventData.IsPaused;
         }
 
         private bool IsWithinHitInvincibilityWindow()

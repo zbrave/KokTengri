@@ -150,7 +150,16 @@ namespace KokTengri.Gameplay
         /// </summary>
         public void PauseRun()
         {
-            if (!CanTogglePauseResume())
+            PauseRun(false);
+        }
+
+        /// <summary>
+        /// Pauses the current run if the lifecycle state allows it.
+        /// </summary>
+        /// <param name="ignoreDebounce">True for system pauses (such as level-up selection) that must not be dropped by the pause/resume debounce window.</param>
+        public void PauseRun(bool ignoreDebounce)
+        {
+            if (!CanTogglePauseResume(ignoreDebounce))
             {
                 return;
             }
@@ -169,7 +178,16 @@ namespace KokTengri.Gameplay
         /// </summary>
         public void ResumeRun()
         {
-            if (!CanTogglePauseResume())
+            ResumeRun(false);
+        }
+
+        /// <summary>
+        /// Resumes the current run if the lifecycle state allows it.
+        /// </summary>
+        /// <param name="ignoreDebounce">True for system resumes (such as level-up selection) that must not be dropped by the pause/resume debounce window.</param>
+        public void ResumeRun(bool ignoreDebounce)
+        {
+            if (!CanTogglePauseResume(ignoreDebounce))
             {
                 return;
             }
@@ -310,14 +328,14 @@ namespace KokTengri.Gameplay
             };
         }
 
-        private bool CanTogglePauseResume()
+        private bool CanTogglePauseResume(bool ignoreDebounce)
         {
             if (!HasRequiredConfig())
             {
                 return false;
             }
 
-            if (Time.unscaledTime - _lastPauseResumeToggleTime < _runManagerConfig.PauseResumeDebounceSeconds)
+            if (!ignoreDebounce && Time.unscaledTime - _lastPauseResumeToggleTime < _runManagerConfig.PauseResumeDebounceSeconds)
             {
                 return false;
             }
