@@ -124,6 +124,51 @@ namespace KokTengri.Tests.Foundation
         }
 
         [Test]
+        public void TryTake_WhenRecycleOldestAfterReturnAndRetake_RecyclesLongestActiveObject()
+        {
+            TestPooledComponent prefab = CreatePrefab("prefab");
+            ObjectPool<TestPooledComponent> pool = new ObjectPool<TestPooledComponent>(prefab, initialSize: 2, maxSize: 2, PoolOverflowPolicy.RecycleOldest);
+
+            pool.TryTake(out TestPooledComponent first);
+            pool.TryTake(out TestPooledComponent second);
+            pool.Return(first);
+            pool.TryTake(out TestPooledComponent retaken);
+
+            bool tookThird = pool.TryTake(out TestPooledComponent recycled);
+
+            Assert.That(retaken, Is.SameAs(first));
+            Assert.That(tookThird, Is.True);
+            Assert.That(recycled, Is.SameAs(second));
+            Assert.That(second.ReturnCount, Is.EqualTo(1));
+            Assert.That(first.ReturnCount, Is.EqualTo(1));
+            Assert.That(pool.ActiveCount, Is.EqualTo(2));
+            Assert.That(pool.InactiveCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TryTake_WhenRecycleOldestRepeatedly_FollowsTakeOrderOfActiveObjects()
+        {
+            TestPooledComponent prefab = CreatePrefab("prefab");
+            ObjectPool<TestPooledComponent> pool = new ObjectPool<TestPooledComponent>(prefab, initialSize: 3, maxSize: 3, PoolOverflowPolicy.RecycleOldest);
+
+            pool.TryTake(out TestPooledComponent a);
+            pool.TryTake(out TestPooledComponent b);
+            pool.TryTake(out TestPooledComponent c);
+            pool.Return(b);
+            pool.TryTake(out TestPooledComponent retakenB);
+
+            pool.TryTake(out TestPooledComponent firstRecycled);
+            pool.TryTake(out TestPooledComponent secondRecycled);
+            pool.TryTake(out TestPooledComponent thirdRecycled);
+
+            Assert.That(retakenB, Is.SameAs(b));
+            Assert.That(firstRecycled, Is.SameAs(a));
+            Assert.That(secondRecycled, Is.SameAs(c));
+            Assert.That(thirdRecycled, Is.SameAs(b));
+            Assert.That(pool.ActiveCount, Is.EqualTo(3));
+        }
+
+        [Test]
         public void TryTakeAndReturn_DoNotAllocateAfterPrewarm()
         {
             TestPooledComponent prefab = CreatePrefab("prefab");
@@ -136,19 +181,20 @@ namespace KokTengri.Tests.Foundation
             GC.WaitForPendingFinalizers();
             GC.Collect();
 
+            bool allTaken = true;
+            bool allReturned = true;
             long before = GC.GetAllocatedBytesForCurrentThread();
 
             for (int i = 0; i < 128; i++)
             {
-                bool tookObject = pool.TryTake(out TestPooledComponent instance);
-                bool returned = pool.Return(instance);
-
-                Assert.That(tookObject, Is.True);
-                Assert.That(returned, Is.True);
+                allTaken &= pool.TryTake(out TestPooledComponent instance);
+                allReturned &= pool.Return(instance);
             }
 
             long after = GC.GetAllocatedBytesForCurrentThread();
 
+            Assert.That(allTaken, Is.True);
+            Assert.That(allReturned, Is.True);
             Assert.That(after - before, Is.EqualTo(0L));
         }
 

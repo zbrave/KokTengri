@@ -10,7 +10,8 @@ namespace KokTengri.Core
         private readonly Transform _parent;
         private readonly Queue<T> _inactiveQueue;
         private readonly HashSet<T> _activeSet;
-        private readonly Queue<T> _activeOrderQueue;
+        private readonly LinkedList<T> _activeOrder;
+        private readonly Dictionary<T, LinkedListNode<T>> _activeOrderNodes;
         private readonly PoolOverflowPolicy _overflowPolicy;
         private readonly int _maxSize;
 
@@ -44,7 +45,8 @@ namespace KokTengri.Core
             int capacity = Mathf.Max(initialSize, maxSize, 1);
             _inactiveQueue = new Queue<T>(capacity);
             _activeSet = new HashSet<T>(capacity);
-            _activeOrderQueue = new Queue<T>(capacity);
+            _activeOrder = new LinkedList<T>();
+            _activeOrderNodes = new Dictionary<T, LinkedListNode<T>>(capacity);
 
             if (initialSize > 0)
             {
@@ -125,6 +127,7 @@ namespace KokTengri.Core
                 return false;
             }
 
+            RemoveFromActiveOrder(instance);
             instance.OnPoolReturn();
             instance.gameObject.SetActive(false);
             _inactiveQueue.Enqueue(instance);
@@ -135,13 +138,15 @@ namespace KokTengri.Core
         {
             DestroyQueue(_inactiveQueue);
             DestroySet(_activeSet);
-            _activeOrderQueue.Clear();
+            _activeOrder.Clear();
+            _activeOrderNodes.Clear();
             _activeSet.Clear();
         }
 
         private T CreateInstance()
         {
             T instance = UnityEngine.Object.Instantiate(_prefab, _parent);
+            _activeOrderNodes[instance] = new LinkedListNode<T>(instance);
             instance.OnPoolCreate();
             instance.gameObject.SetActive(false);
             return instance;
@@ -150,7 +155,7 @@ namespace KokTengri.Core
         private void ActivateInstance(T instance)
         {
             _activeSet.Add(instance);
-            _activeOrderQueue.Enqueue(instance);
+            _activeOrder.AddLast(_activeOrderNodes[instance]);
             instance.gameObject.SetActive(true);
             instance.OnPoolTake();
         }
@@ -161,25 +166,32 @@ namespace KokTengri.Core
             _inactiveQueue.Enqueue(instance);
         }
 
+        private void RemoveFromActiveOrder(T instance)
+        {
+            if (_activeOrderNodes.TryGetValue(instance, out LinkedListNode<T> node) && node.List == _activeOrder)
+            {
+                _activeOrder.Remove(node);
+            }
+        }
+
         private bool TryRecycleOldest(out T instance)
         {
-            while (_activeOrderQueue.Count > 0)
+            LinkedListNode<T> oldest = _activeOrder.First;
+            if (oldest == null)
             {
-                T candidate = _activeOrderQueue.Dequeue();
-                if (!_activeSet.Remove(candidate))
-                {
-                    continue;
-                }
-
-                candidate.OnPoolReturn();
-                candidate.gameObject.SetActive(false);
-                ActivateInstance(candidate);
-                instance = candidate;
-                return true;
+                instance = null;
+                return false;
             }
 
-            instance = null;
-            return false;
+            T candidate = oldest.Value;
+            _activeOrder.Remove(oldest);
+            _activeSet.Remove(candidate);
+
+            candidate.OnPoolReturn();
+            candidate.gameObject.SetActive(false);
+            ActivateInstance(candidate);
+            instance = candidate;
+            return true;
         }
 
         private static void DestroyQueue(Queue<T> queue)
